@@ -96,26 +96,18 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       initialize: async () => {
-        console.log('[AUTH DEBUG] INITIALIZE_START', {
-          hasToken: !!localStorage.getItem('access_token'),
-        })
-        const token = localStorage.getItem('access_token')
-        if (!token) {
-          console.log('[AUTH DEBUG] INITIALIZE_NO_TOKEN')
-          set({ isLoading: false, isAuthenticated: false })
-          return
-        }
+        // Link-only access: tokens are not required. Clear any stale session
+        // left in storage from the old sign-in flow and let the backend
+        // resolve the default workspace account.
+        localStorage.removeItem('access_token')
+        localStorage.removeItem('refresh_token')
 
         try {
           const response = await apiClient.get<{ success: boolean; data: { id: string; tenantId: string; branchId: string | null; fullName: string; email: string; role: string } }>(
             '/auth/me'
           )
           const meData = response.data.data
-
-          console.log('[AUTH DEBUG] INITIALIZE_ME_RESPONSE', { status: response.status, data: meData })
-          console.log('[AUTH DEBUG] INITIALIZE_ROLE_FROM_API', { rawRole: meData.role })
-          const normalizedRole = typeof meData.role === 'string' ? meData.role.toLowerCase() : 'customer'
-          console.log('[AUTH DEBUG] INITIALIZE_ROLE_NORMALIZED', { normalizedRole })
+          const normalizedRole = typeof meData.role === 'string' ? meData.role.toLowerCase() : 'owner'
 
           const user: User = {
             id: meData.id,
@@ -129,19 +121,14 @@ export const useAuthStore = create<AuthStore>()(
             created_at: new Date().toISOString(),
           }
 
-          console.log('[AUTH DEBUG] INITIALIZE_USER_SET', { user })
-
           set({
             user,
-            accessToken: token,
-            refreshToken: localStorage.getItem('refresh_token'),
+            accessToken: null,
+            refreshToken: null,
             isAuthenticated: true,
             isLoading: false,
           })
         } catch {
-          console.log('[AUTH DEBUG] INITIALIZE_ME_FAILED')
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
           set({
             user: null,
             accessToken: null,

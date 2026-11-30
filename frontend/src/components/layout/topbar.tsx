@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useThemeContext } from '@/contexts/theme-context'
 import { cn } from '@/utils/cn'
 import { useAuthContext } from '@/contexts/auth-context'
-import { FiSun, FiMoon, FiSearch, FiUser, FiSettings, FiLogOut, FiChevronDown, FiUsers, FiDownload } from 'react-icons/fi'
+import { FiSun, FiMoon, FiSearch, FiUser, FiSettings, FiChevronDown, FiUsers, FiDownload } from 'react-icons/fi'
 import { Avatar } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -25,8 +25,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function Topbar({ children }: TopbarProps) {
   const { theme, toggleTheme } = useThemeContext()
-  const { user, logout } = useAuthContext()
-  const [loggingOut, setLoggingOut] = useState(false)
+  const { user } = useAuthContext()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
   const navigate = useNavigate()
@@ -60,16 +59,6 @@ export function Topbar({ children }: TopbarProps) {
     await installPrompt.prompt()
     await installPrompt.userChoice
     setInstallPrompt(null)
-  }
-
-  const handleLogout = async () => {
-    setLoggingOut(true)
-    try {
-      await logout()
-      window.location.href = '/login'
-    } finally {
-      setLoggingOut(false)
-    }
   }
 
   return (
@@ -150,22 +139,11 @@ export function Topbar({ children }: TopbarProps) {
             )}
             <DropdownMenuSeparator />
             {installPrompt && (
-              <>
-                <DropdownMenuItem onClick={handleInstall}>
-                  <FiDownload className="w-4 h-4 mr-2" />
-                  Install App
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
+              <DropdownMenuItem onClick={handleInstall}>
+                <FiDownload className="w-4 h-4 mr-2" />
+                Install App
+              </DropdownMenuItem>
             )}
-            <DropdownMenuItem
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="text-red-600 dark:text-red-400 cursor-pointer"
-            >
-              <FiLogOut className="w-4 h-4 mr-2" />
-              {loggingOut ? 'Signing out...' : 'Sign out'}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

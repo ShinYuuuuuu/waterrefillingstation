@@ -3,6 +3,7 @@ import { verifyAccessToken } from '../utils/jwt'
 import { logger } from '../utils/logger'
 import { AppError } from './errorHandler'
 import { prisma } from '../database'
+import { resolveDefaultIdentity } from './defaultAccess'
 
 export interface AuthenticatedRequest extends Request {
   userId?: string
@@ -11,11 +12,22 @@ export interface AuthenticatedRequest extends Request {
   branchId?: string
 }
 
-export function authenticateToken(req: AuthenticatedRequest, _res: Response, next: NextFunction) {
+export async function authenticateToken(req: AuthenticatedRequest, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization
 
+  // Link-only access: requests without a token act as the default account so
+  // the app can be opened directly, without a sign-in screen.
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return next(new AppError(401, 'Access token required'))
+    try {
+      const identity = await resolveDefaultIdentity()
+      req.userId = identity.userId
+      req.tenantId = identity.tenantId
+      req.branchId = identity.branchId
+      req.userRole = identity.role
+      return next()
+    } catch (error) {
+      return next(error)
+    }
   }
 
   const token = authHeader.split(' ')[1]

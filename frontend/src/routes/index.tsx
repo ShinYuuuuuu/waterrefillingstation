@@ -1,9 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from './protected-route'
-import { PublicRoute } from './public-route'
-import { AuthLayout } from '@/layouts/auth-layout'
 import { DashboardLayout } from '@/layouts/dashboard-layout'
-import { LoginPage } from '@/pages/login'
 import { DashboardRouter } from './dashboard-router'
 import { CustomersPage } from '@/pages/customers'
 import { ProductsPage } from '@/pages/products'
@@ -29,13 +26,7 @@ export const AppRoutes = createBrowserRouter([
   },
   {
     path: '/login',
-    element: (
-      <PublicRoute>
-        <AuthLayout>
-          <LoginPage />
-        </AuthLayout>
-      </PublicRoute>
-    ),
+    element: <Navigate to="/dashboard" replace />,
   },
   {
     path: '/dashboard',

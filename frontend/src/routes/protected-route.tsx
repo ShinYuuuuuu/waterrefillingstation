@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { useAuthContext } from '@/contexts/auth-context'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 
@@ -11,15 +11,7 @@ export function ProtectedRoute({
   children,
   requiredRoles,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, user } = useAuthContext()
-  const location = useLocation()
-
-  console.log('[AUTH DEBUG] PROTECTED_ROUTE', {
-    isLoading,
-    user,
-    isAuthenticated,
-    pathname: location.pathname,
-  })
+  const { isLoading, user } = useAuthContext()
 
   if (isLoading) {
     return (
@@ -29,20 +21,9 @@ export function ProtectedRoute({
     )
   }
 
-  if (!isAuthenticated) {
-    console.log('[AUTH DEBUG] PROTECTED_ROUTE_REDIRECT', { to: '/login', from: location.pathname })
-    return <Navigate to="/login" state={{ from: location }} replace />
-  }
-
   if (requiredRoles && requiredRoles.length > 0 && user) {
     const userRole = typeof user.role === 'string' ? user.role.toLowerCase() : ''
     const hasAccess = requiredRoles.some((role) => role.toLowerCase() === userRole)
-    console.log('[AUTH DEBUG] PROTECTED_ROUTE_ROLE_CHECK', {
-      userRole,
-      requiredRoles,
-      hasAccess,
-      pathname: location.pathname,
-    })
     if (!hasAccess) {
       return <Navigate to="/unauthorized" replace />
     }

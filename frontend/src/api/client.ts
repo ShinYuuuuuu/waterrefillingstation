@@ -1,4 +1,4 @@
-import axios from 'axios'
+﻿import axios from 'axios'
 import { API_BASE_URL } from '@/constants'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -95,7 +95,7 @@ apiClient.interceptors.response.use(
         isRefreshing = false
         processQueue(error)
         useAuthStore.getState().logout()
-        window.location.href = '/login'
+        window.location.href = '/'
         return Promise.reject(error)
       }
 
@@ -119,7 +119,7 @@ apiClient.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError)
         useAuthStore.getState().logout()
-        window.location.href = '/login'
+        window.location.href = '/'
         return Promise.reject(refreshError)
       } finally {
         isRefreshing = false

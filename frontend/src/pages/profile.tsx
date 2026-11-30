@@ -10,12 +10,10 @@ import { useToast } from '@/components/ui/toast'
 import { authService } from '@/services/auth.service'
 import { FiHome, FiMail, FiSave, FiShield, FiUser } from 'react-icons/fi'
 import { useAuthContext } from '@/contexts/auth-context'
-import { useNavigate } from 'react-router-dom'
 import { FiLock } from 'react-icons/fi'
 
 export function ProfilePage() {
-  const { user, setUser, logout } = useAuthContext()
-  const navigate = useNavigate()
+  const { user, setUser } = useAuthContext()
   const canEditProfile = user?.role === 'owner' || user?.role === 'super_admin'
   const { addToast } = useToast()
   const [fullName, setFullName] = useState(user?.full_name ?? '')
@@ -39,7 +37,7 @@ export function ProfilePage() {
       addToast({
         type: 'success',
         title: 'Profile updated',
-        description: 'Use the new email the next time you sign in.',
+        description: 'Your account details have been saved.',
       })
     },
     onError: (error: any) => {
@@ -49,10 +47,11 @@ export function ProfilePage() {
 
   const changePassword = useMutation({
     mutationFn: () => authService.changePassword(currentPassword, newPassword),
-    onSuccess: async () => {
-      addToast({ type: 'success', title: 'Password changed', description: 'Sign in using your new password.' })
-      await logout()
-      navigate('/login', { replace: true })
+    onSuccess: () => {
+      addToast({ type: 'success', title: 'Password changed', description: 'Your password has been updated.' })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
     },
     onError: (error: any) => {
       setPasswordError(error.response?.data?.error?.message ?? 'Could not change password')
@@ -95,7 +94,7 @@ export function ProfilePage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Login Email</label>
                   <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required leftIcon={<FiMail />} />
-                  <p className="mt-1 text-xs text-gray-500">This email will be used the next time you sign in.</p>
+                  <p className="mt-1 text-xs text-gray-500">Used for account contact and receipts.</p>
                 </div>
                 {formError && <p className="text-sm text-red-600 dark:text-red-400">{formError}</p>}
                 <Button type="submit" loading={updateProfile.isPending} disabled={!fullName.trim() || !email.trim()}>
