@@ -15,7 +15,7 @@ import { salesService } from '@/services/sales.service'
 import { customerService } from '@/services/customer.service'
 import { productService } from '@/services/product.service'
 import { useAuthContext } from '@/contexts/auth-context'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import type { Sale, CreateSaleRequest, SaleChannel, PaymentMethod } from '@/types/sales'
 import { FiTrash2 } from 'react-icons/fi'
 
@@ -30,6 +30,7 @@ export function SalesPage() {
   const { addToast } = useToast()
   const { user } = useAuthContext()
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const canCreateSale = user?.role === 'owner' || user?.role === 'super_admin'
   const isOwner = user?.role === 'owner' || user?.role === 'super_admin'
   const [reportPeriod, setReportPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily')
@@ -38,14 +39,20 @@ export function SalesPage() {
   const [page, setPage] = useState(1)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  // Track origin page to return after sale creation
+  const [originPage, setOriginPage] = useState<string>('/dashboard')
 
   // Open new sale form when ?new=true is in URL
   useEffect(() => {
     if (searchParams.get('new') === 'true' && canCreateSale) {
       setIsFormOpen(true)
+      // Store origin page (from ?from= query param or referrer)
+      const from = searchParams.get('from')
+      if (from) setOriginPage(from)
       // Clean up the URL
       const params = new URLSearchParams(searchParams)
       params.delete('new')
+      params.delete('from')
       setSearchParams(params, { replace: true })
     }
   }, [searchParams, setSearchParams, canCreateSale])
@@ -64,12 +71,17 @@ export function SalesPage() {
   const { data: customerSearchData } = useQuery({
     queryKey: ['customers', 'search', formData.customerSearch],
     queryFn: () => customerService.list({ search: formData.customerSearch, page: 1, limit: 5 }),
-    enabled: formData.channel === 'DELIVERY' && formData.customerSearch.length >= 2,
+    enabled: formData.customerSearch.length >= 2,
   })
 
   const { data: productOptions } = useQuery({
     queryKey: ['products', 'sale-options'],
-    queryFn: () => productService.list({ page: 1, limit: 100, isActive: true }),
+    queryFn: async () => {
+      const result = await productService.list({ page: 1, limit: 100, isActive: true })
+      // Sort by price low to high
+      const sorted = [...(result.data ?? [])].sort((a, b) => Number(a.basePrice) - Number(b.basePrice))
+      return { ...result, data: sorted }
+    },
     enabled: canCreateSale,
   })
 
@@ -86,7 +98,11 @@ export function SalesPage() {
 
   const { data: salesProducts } = useQuery({
     queryKey: ['products', 'sales-filter'],
-    queryFn: () => productService.list({ page: 1, limit: 100, isActive: true }),
+    queryFn: async () => {
+      const result = await productService.list({ page: 1, limit: 100, isActive: true })
+      const sorted = [...(result.data ?? [])].sort((a, b) => Number(a.basePrice) - Number(b.basePrice))
+      return { ...result, data: sorted }
+    },
   })
 
   const { data: incomeTrends, isLoading: trendsLoading } = useQuery({
@@ -109,6 +125,8 @@ export function SalesPage() {
       setIsFormOpen(false)
       resetForm()
       addToast({ type: 'success', title: 'Sale created successfully' })
+      // Return to origin page
+      navigate(originPage, { replace: true })
     },
     onError: (err: any) => {
       const message = err?.response?.data?.error?.details?.[0]?.message || err?.response?.data?.error?.message || 'Failed to create sale'
@@ -145,7 +163,7 @@ export function SalesPage() {
     if (formData.items.length === 0) errors.items = 'At least one item is required'
     if (formData.items.some((item) => !item.productId || Number(item.quantity) <= 0)) errors.items = 'Select a product and enter a quantity for every line'
     if (formData.payments.length === 0 || Number(formData.payments[0].amount) <= 0) errors.payment = 'Payment amount is required'
-    if (formData.channel === 'DELIVERY' && !formData.customerId) errors.customer = 'Please select an existing customer'
+    // Customer is optional for all channels now
     setFormErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -157,16 +175,34 @@ export function SalesPage() {
     return { subtotal, totalPaid, change }
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateForm()) return
     const { subtotal, totalPaid } = calculateTotals()
     if (totalPaid < subtotal) {
       addToast({ type: 'error', title: 'Insufficient payment amount' })
       return
     }
+
+    let customerId = formData.customerId
+
+    // Auto-create customer if name entered but not selected from list
+    if (!customerId && formData.customerSearch.trim()) {
+      try {
+        const newCustomer = await customerService.create({
+          fullName: formData.customerSearch.trim(),
+          customerType: 'RETAIL',
+        })
+        customerId = newCustomer.id
+        addToast({ type: 'success', title: `New customer "${newCustomer.fullName}" created` })
+      } catch (err: any) {
+        addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to create customer' })
+        return
+      }
+    }
+
     createMutation.mutate({
       channel: formData.channel,
-      customerId: formData.customerId || null,
+      customerId: customerId || null,
       items: formData.items.map((item) => ({
         productId: item.productId,
         productName: item.productName,
@@ -393,37 +429,38 @@ export function SalesPage() {
                 }}
               />
             </div>
-            {formData.channel === 'DELIVERY' && (
-              <div className="relative">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Customer Name</label>
-                <Input
-                  value={formData.customerSearch || formData.customerId}
-                  onChange={(e) => {
-                    setFormData({ ...formData, customerSearch: e.target.value, customerId: '' })
-                    setShowCustomerDropdown(true)
-                  }}
-                  onFocus={() => setShowCustomerDropdown(true)}
-                  onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 200)}
-                  placeholder="Search existing customer..."
-                />
-                {showCustomerDropdown && customerSearchData?.data?.length ? (
-                  <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-48 overflow-auto">
-                    {customerSearchData.data.map((customer) => (
-                      <div
-                        key={customer.id}
-                        className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer text-sm"
-                        onMouseDown={() => {
-                          setFormData({ ...formData, customerId: customer.id, customerSearch: customer.fullName })
-                          setShowCustomerDropdown(false)
-                        }}
-                      >
-                        <p className="font-medium text-gray-900 dark:text-white">{customer.fullName}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            )}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Customer (optional)</label>
+              <Input
+                value={formData.customerSearch || formData.customerId}
+                onChange={(e) => {
+                  setFormData({ ...formData, customerSearch: e.target.value, customerId: '' })
+                  setShowCustomerDropdown(true)
+                }}
+                onFocus={() => setShowCustomerDropdown(true)}
+                onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 200)}
+                placeholder="Search or type new customer name..."
+              />
+              {showCustomerDropdown && customerSearchData?.data?.length ? (
+                <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-48 overflow-auto">
+                  {customerSearchData.data.map((customer) => (
+                    <div
+                      key={customer.id}
+                      className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer text-sm"
+                      onMouseDown={() => {
+                        setFormData({ ...formData, customerId: customer.id, customerSearch: customer.fullName })
+                        setShowCustomerDropdown(false)
+                      }}
+                    >
+                      <p className="font-medium text-gray-900 dark:text-white">{customer.fullName}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {!formData.customerId && formData.customerSearch && customerSearchData?.data?.length === 0 && formData.customerSearch.length >= 2 && (
+                <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">Press Enter to create new customer: "{formData.customerSearch}"</p>
+              )}
+            </div>
           </div>
 
           <div>

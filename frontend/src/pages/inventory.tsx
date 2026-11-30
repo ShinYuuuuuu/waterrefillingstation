@@ -18,7 +18,7 @@ import type {
   InventoryItem,
   LedgerEntry,
 } from '@/types/inventory'
-import { FiFileText, FiAlertTriangle, FiTrash2 } from 'react-icons/fi'
+import { FiFileText, FiAlertTriangle, FiTrash2, FiPlus } from 'react-icons/fi'
 
 export function InventoryPage() {
   const queryClient = useQueryClient()
@@ -35,9 +35,16 @@ export function InventoryPage() {
   const [isDeleteInventoryOpen, setIsDeleteInventoryOpen] = useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isNotifyOpen, setIsNotifyOpen] = useState(false)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
 
   const [editInventoryForm, setEditInventoryForm] = useState({ itemName: '', sku: '', quantityOnHand: '', reorderLevel: '' })
   const [adjustError, setAdjustError] = useState('')
+  const [createFormData, setCreateFormData] = useState({
+    productId: '',
+    quantityOnHand: '',
+    reorderLevel: '',
+  })
+  const [createError, setCreateError] = useState('')
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['inventory', 'branch', searchQuery, page, lowStockOnly],
@@ -60,6 +67,13 @@ export function InventoryPage() {
     queryKey: ['inventory', 'ledger', selectedItem?.productId],
     queryFn: () => inventoryService.listLedgerEntries({ page: 1, limit: 20, productId: selectedItem?.productId }),
     enabled: isHistoryOpen && !!selectedItem?.productId,
+  })
+
+  // Fetch active products for create inventory dropdown
+  const { data: productsForCreate } = useQuery({
+    queryKey: ['products', 'inventory-create'],
+    queryFn: () => productService.list({ page: 1, limit: 100, isActive: true }),
+    enabled: isCreateOpen,
   })
 
   const editInventoryMutation = useMutation({
@@ -105,6 +119,27 @@ export function InventoryPage() {
     },
   })
 
+  const createInventoryMutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        productId: createFormData.productId,
+        quantityOnHand: Number(createFormData.quantityOnHand),
+        reservedQuantity: 0,
+      }
+      return inventoryService.createBranchInventory(payload)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] })
+      addToast({ type: 'success', title: 'Inventory item added successfully' })
+      setIsCreateOpen(false)
+      setCreateFormData({ productId: '', quantityOnHand: '', reorderLevel: '' })
+      setCreateError('')
+    },
+    onError: (err: any) => {
+      addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to add inventory item' })
+    },
+  })
+
   const notifyMutation = useMutation({
     mutationFn: () => Promise.resolve({ success: true }),
     onSuccess: () => {
@@ -132,6 +167,25 @@ export function InventoryPage() {
     }
     setAdjustError('')
     editInventoryMutation.mutate()
+  }
+
+  const handleCreateInventory = () => {
+    if (!createFormData.productId) {
+      setCreateError('Select a product')
+      return
+    }
+    const quantity = Number(createFormData.quantityOnHand)
+    const reorderLevel = Number(createFormData.reorderLevel)
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      setCreateError('Quantity must be a valid whole number')
+      return
+    }
+    if (!Number.isInteger(reorderLevel) || reorderLevel < 0) {
+      setCreateError('Order reminder must be a valid whole number')
+      return
+    }
+    setCreateError('')
+    createInventoryMutation.mutate()
   }
 
   const handleNotify = () => {
@@ -247,7 +301,7 @@ export function InventoryPage() {
         { label: 'Inventory' },
       ]}
     >
-      <div className="flex justify-end">
+      <div className="flex justify-between items-center mb-4">
         <div className="flex items-center gap-2">
           <Select
             options={[
@@ -258,6 +312,11 @@ export function InventoryPage() {
             onChange={(e) => { setLowStockOnly(e.target.value === 'low'); setPage(1); }}
             className="w-40"
           />
+          {isOwner && (
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <FiPlus className="w-4 h-4 mr-2" /> Add Inventory
+            </Button>
+          )}
         </div>
       </div>
 
@@ -397,6 +456,53 @@ export function InventoryPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Add Inventory Modal */}
+      <Modal open={isCreateOpen} onClose={() => { setIsCreateOpen(false); setCreateFormData({ productId: '', quantityOnHand: '', reorderLevel: '' }); setCreateError(''); }} title="Add Inventory Item" size="md">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Product *</label>
+            <Select
+              options={(productsForCreate?.data ?? []).map((product) => ({ value: product.id, label: `${product.name} (${product.sku}) — ₱${Number(product.basePrice).toFixed(2)}` }))}
+              value={createFormData.productId}
+              onChange={(event) => setCreateFormData({ ...createFormData, productId: event.target.value })}
+              placeholder="Select product"
+              error={createError}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Initial Quantity on Hand *</label>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                value={createFormData.quantityOnHand}
+                onChange={(e) => setCreateFormData({ ...createFormData, quantityOnHand: e.target.value })}
+                error={createError}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Remind me to order when stock reaches</label>
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                value={createFormData.reorderLevel}
+                onChange={(e) => setCreateFormData({ ...createFormData, reorderLevel: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button variant="secondary" onClick={() => { setIsCreateOpen(false); setCreateFormData({ productId: '', quantityOnHand: '', reorderLevel: '' }); setCreateError(''); }} disabled={createInventoryMutation.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreateInventory} loading={createInventoryMutation.isPending}>
+              Add Inventory
+            </Button>
+          </div>
+        </div>
       </Modal>
 
       <ConfirmDialog

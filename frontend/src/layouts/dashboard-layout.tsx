@@ -1,6 +1,7 @@
 import { ReactNode } from 'react'
 import { Sidebar } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
+import { GlobalNewSaleFAB } from '@/components/ui/global-fab'
 
 interface DashboardLayoutProps {
   children: ReactNode
@@ -15,6 +16,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <main className="flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 lg:p-6">
           {children}
         </main>
+        <GlobalNewSaleFAB />
       </div>
     </div>
   )
