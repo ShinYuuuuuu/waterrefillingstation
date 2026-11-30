@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { authenticateToken, requirePermission, requireRole } from '../../middleware/authJwt'
+import { authenticateToken, requirePermission } from '../../middleware/authJwt'
 import { validateBody, validateRequest } from '../../middleware/validateRequest'
 import { deliveryController } from './delivery.controller'
 import { DeliveryPermission } from './delivery.permissions'
@@ -8,9 +8,7 @@ import {
   updateDeliveryOrderSchema,
   deliveryOrderIdSchema,
   updateDeliveryOrderStatusSchema,
-  assignRiderSchema,
   deliveryOrderListQuerySchema,
-  riderListQuerySchema,
 } from './delivery.schema'
 
 export const deliveryRoutes = Router()
@@ -32,13 +30,6 @@ deliveryRoutes.post(
 )
 
 deliveryRoutes.get(
-  '/riders',
-  requirePermission(DeliveryPermission.READ),
-  validateRequest(riderListQuerySchema),
-  deliveryController.getRiders
-)
-
-deliveryRoutes.get(
   '/:deliveryOrderId',
   requirePermission(DeliveryPermission.READ),
   validateRequest(deliveryOrderIdSchema),
@@ -57,13 +48,6 @@ deliveryRoutes.patch(
   requirePermission(DeliveryPermission.STATUS),
   validateRequest(updateDeliveryOrderStatusSchema),
   deliveryController.updateStatus
-)
-
-deliveryRoutes.post(
-  '/:deliveryOrderId/assign',
-  requirePermission(DeliveryPermission.ASSIGN),
-  validateRequest(assignRiderSchema),
-  deliveryController.assignRider
 )
 
 export default deliveryRoutes

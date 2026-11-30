@@ -5,7 +5,7 @@ import { securityHeaders } from '../../middleware/security'
 import { tenantIsolation } from '../../middleware/tenantIsolation'
 import { authenticateToken, requireRole } from '../../middleware/authJwt'
 import { validateRequest } from '../../middleware/validateRequest'
-import { changePasswordSchema, updateProfileSchema, updateStaffAccountSchema } from './auth.schema'
+import { changePasswordSchema, updateProfileSchema } from './auth.schema'
 
 export const authRoutes = Router()
 
@@ -30,14 +30,6 @@ authRoutes.post(
   requireRole('owner', 'super_admin'),
   validateRequest(changePasswordSchema),
   authController.changePassword,
-)
-authRoutes.get('/staff-accounts', authenticateToken, requireRole('owner', 'super_admin'), authController.listStaffAccounts)
-authRoutes.put(
-  '/staff-accounts/:userId',
-  authenticateToken,
-  requireRole('owner', 'super_admin'),
-  validateRequest(updateStaffAccountSchema),
-  authController.updateStaffAccount,
 )
 
 export default authRoutes

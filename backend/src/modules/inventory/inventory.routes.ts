@@ -11,22 +11,11 @@ import {
   createProductionBatchSchema,
   productionBatchIdSchema,
   productionBatchListQuerySchema,
-  createStockTransferSchema,
-  stockTransferIdSchema,
-  stockTransferStatusSchema,
-  stockTransferListQuerySchema,
-  createStockCountSessionSchema,
-  createStockCountItemsSchema,
-  stockCountSessionIdSchema,
   createInventoryAdjustmentSchema,
   inventoryAdjustmentIdSchema,
   inventoryAdjustmentListQuerySchema,
   inventoryLedgerIdSchema,
   inventoryLedgerListQuerySchema,
-  createInventoryUpdateRequestSchema,
-  inventoryUpdateRequestIdSchema,
-  inventoryUpdateRequestListQuerySchema,
-  reviewInventoryUpdateRequestSchema,
   inventoryLoanIdSchema,
   sellInventoryLoanSchema,
   createInventoryLoanSchema,
@@ -148,85 +137,6 @@ inventoryRoutes.patch(
 )
 
 // =========================================================================
-// STOCK TRANSFER
-// =========================================================================
-
-inventoryRoutes.get(
-  '/stock-transfers',
-  requirePermission(InventoryPermission.READ),
-  validateRequest(stockTransferListQuerySchema),
-  inventoryController.listStockTransfers,
-)
-
-inventoryRoutes.post(
-  '/stock-transfers',
-  requirePermission(InventoryPermission.TRANSFER_CREATE),
-  validateBody(createStockTransferSchema),
-  inventoryController.createStockTransfer,
-)
-
-inventoryRoutes.get(
-  '/stock-transfers/:transferId',
-  requirePermission(InventoryPermission.READ),
-  validateRequest(stockTransferIdSchema),
-  inventoryController.getStockTransfer,
-)
-
-inventoryRoutes.patch(
-  '/stock-transfers/:transferId/status',
-  requirePermission(InventoryPermission.TRANSFER_APPROVE),
-  validateRequest(stockTransferStatusSchema),
-  inventoryController.updateStockTransferStatus,
-)
-
-// =========================================================================
-// STOCK COUNT
-// =========================================================================
-
-inventoryRoutes.post(
-  '/stock-counts',
-  requirePermission(InventoryPermission.STOCK_COUNT_START),
-  validateBody(createStockCountSessionSchema),
-  inventoryController.createStockCountSession,
-)
-
-inventoryRoutes.get(
-  '/stock-counts/:sessionId',
-  requirePermission(InventoryPermission.READ),
-  validateRequest(stockCountSessionIdSchema),
-  inventoryController.getStockCountSession,
-)
-
-inventoryRoutes.post(
-  '/stock-counts/:sessionId/items',
-  requirePermission(InventoryPermission.STOCK_COUNT_START),
-  validateRequest(stockCountSessionIdSchema),
-  validateBody(createStockCountItemsSchema),
-  inventoryController.recordStockCountItems,
-)
-
-inventoryRoutes.post(
-  '/stock-counts/:sessionId/calculate',
-  requirePermission(InventoryPermission.STOCK_COUNT_APPROVE),
-  validateRequest(stockCountSessionIdSchema),
-  inventoryController.calculateStockCountVariance,
-)
-
-inventoryRoutes.post(
-  '/stock-counts/:sessionId/submit',
-  requirePermission(InventoryPermission.STOCK_COUNT_START),
-  validateRequest(stockCountSessionIdSchema),
-  inventoryController.submitStockCount,
-)
-
-inventoryRoutes.post(
-  '/stock-counts/:sessionId/approve',
-  requirePermission(InventoryPermission.STOCK_COUNT_APPROVE),
-  validateRequest(stockCountSessionIdSchema),
-  inventoryController.approveStockCount,
-)
-
-// =========================================================================
 // INVENTORY ADJUSTMENT
 // =========================================================================
 
@@ -242,45 +152,6 @@ inventoryRoutes.post(
   requirePermission(InventoryPermission.ADJUST),
   validateBody(createInventoryAdjustmentSchema),
   inventoryController.createAdjustment,
-)
-
-// =========================================================================
-// INVENTORY UPDATE REQUESTS
-// =========================================================================
-
-inventoryRoutes.post(
-  '/update-requests',
-  requirePermission(InventoryPermission.UPDATE_REQUEST_CREATE),
-  validateBody(createInventoryUpdateRequestSchema),
-  inventoryController.createUpdateRequest,
-)
-
-inventoryRoutes.get(
-  '/update-requests',
-  requirePermission(InventoryPermission.UPDATE_REQUEST_READ),
-  validateRequest(inventoryUpdateRequestListQuerySchema),
-  inventoryController.listUpdateRequests,
-)
-
-inventoryRoutes.get(
-  '/update-requests/:requestId',
-  requirePermission(InventoryPermission.UPDATE_REQUEST_READ),
-  validateRequest(inventoryUpdateRequestIdSchema),
-  inventoryController.getUpdateRequest,
-)
-
-inventoryRoutes.post(
-  '/update-requests/:requestId/approve',
-  requirePermission(InventoryPermission.UPDATE_REQUEST_APPROVE),
-  validateRequest(reviewInventoryUpdateRequestSchema),
-  inventoryController.approveUpdateRequest,
-)
-
-inventoryRoutes.post(
-  '/update-requests/:requestId/reject',
-  requirePermission(InventoryPermission.UPDATE_REQUEST_APPROVE),
-  validateRequest(reviewInventoryUpdateRequestSchema),
-  inventoryController.rejectUpdateRequest,
 )
 
 export default inventoryRoutes

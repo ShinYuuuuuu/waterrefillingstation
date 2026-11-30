@@ -91,35 +91,6 @@ export interface LedgerListResponse {
   }
 }
 
-export interface StockCountSession {
-  id: string
-  tenantId: string
-  branchId: string
-  status: string
-  initiatedBy: string
-  approvedBy: string | null
-  notes: string | null
-  createdAt: string
-  submittedAt: string | null
-  approvedAt: string | null
-  items: StockCountItem[]
-}
-
-export interface StockCountItem {
-  id: string
-  productId: string
-  productName?: string
-  productSku?: string
-  bookQuantity: number
-  countedQuantity: number
-  variance: number
-  varianceAmount: number | null
-  notes: string | null
-  adjustmentApproved: boolean
-  approvedBy: string | null
-  createdAt: string
-}
-
 export interface AdjustmentRequest {
   productId: string
   quantity: number
@@ -140,55 +111,4 @@ export interface LedgerListQuery {
   productId?: string
   startDate?: string
   endDate?: string
-}
-
-export interface InventoryUpdateRequest {
-  id: string
-  tenantId: string
-  branchId: string
-  productId: string
-  productName?: string
-  productSku?: string
-  requestedBy: string
-  requestedByName?: string
-  approvedBy: string | null
-  approvedByName?: string | null
-  previousQuantity: number
-  requestedQuantity: number
-  approvedQuantity: number | null
-  notes: string | null
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESOLVED'
-  reviewedAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface InventoryUpdateRequestListResponse {
-  data: InventoryUpdateRequest[]
-  meta: {
-    page: number
-    limit: number
-    total: number
-    totalPages: number
-  }
-}
-
-export interface CreateInventoryUpdateRequest {
-  productId: string
-  requestedQuantity: number
-  notes?: string | null
-}
-
-export interface ReviewInventoryUpdateRequest {
-  status: 'APPROVED' | 'REJECTED'
-  approvedQuantity?: number | null
-  notes?: string | null
-}
-
-export interface InventoryUpdateRequestListQuery {
-  page?: number
-  limit?: number
-  status?: string
-  productId?: string
-  search?: string
 }

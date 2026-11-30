@@ -9,7 +9,6 @@ import { InventoryPage } from '@/pages/inventory'
 import { SalesPage } from '@/pages/sales'
 import { SettingsPage } from '@/pages/settings'
 import { ProfilePage } from '@/pages/profile'
-import { ManageAccountsPage } from '@/pages/manage-accounts'
 import { UnauthorizedPage } from '@/pages/unauthorized'
 import { NotFoundPage } from '@/pages/not-found'
 import { ErrorPage } from '@/pages/error'
@@ -31,7 +30,7 @@ export const AppRoutes = createBrowserRouter([
   {
     path: '/dashboard',
     element: (
-      <ProtectedRoute requiredRoles={['owner', 'cashier', 'super_admin']}>
+      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
         <DashboardLayout>
           <DashboardRouter />
         </DashboardLayout>
@@ -41,7 +40,7 @@ export const AppRoutes = createBrowserRouter([
   {
     path: '/customers',
     element: (
-      <ProtectedRoute requiredRoles={['owner', 'cashier', 'super_admin']}>
+      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
         <DashboardLayout>
           <CustomersPage />
         </DashboardLayout>
@@ -51,7 +50,7 @@ export const AppRoutes = createBrowserRouter([
   {
     path: '/products',
     element: (
-      <ProtectedRoute requiredRoles={['owner', 'cashier', 'super_admin']}>
+      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
         <DashboardLayout>
           <ProductsPage />
         </DashboardLayout>
@@ -61,7 +60,7 @@ export const AppRoutes = createBrowserRouter([
   {
     path: '/inventory',
     element: (
-      <ProtectedRoute requiredRoles={['owner', 'cashier', 'super_admin']}>
+      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
         <DashboardLayout>
           <InventoryPage />
         </DashboardLayout>
@@ -79,7 +78,7 @@ export const AppRoutes = createBrowserRouter([
   {
     path: '/sales',
     element: (
-      <ProtectedRoute requiredRoles={['owner', 'cashier', 'super_admin']}>
+      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
         <DashboardLayout>
           <SalesPage />
         </DashboardLayout>
@@ -99,18 +98,10 @@ export const AppRoutes = createBrowserRouter([
   {
     path: '/profile',
     element: (
-      <ProtectedRoute requiredRoles={['owner', 'cashier', 'super_admin']}>
+      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
         <DashboardLayout>
           <ProfilePage />
         </DashboardLayout>
-      </ProtectedRoute>
-    ),
-  },
-  {
-    path: '/manage-accounts',
-    element: (
-      <ProtectedRoute requiredRoles={['owner', 'super_admin']}>
-        <DashboardLayout><ManageAccountsPage /></DashboardLayout>
       </ProtectedRoute>
     ),
   },

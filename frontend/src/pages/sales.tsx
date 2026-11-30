@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { PageLayout } from '@/layouts/page-layout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,6 +15,7 @@ import { salesService } from '@/services/sales.service'
 import { customerService } from '@/services/customer.service'
 import { productService } from '@/services/product.service'
 import { useAuthContext } from '@/contexts/auth-context'
+import { useSearchParams } from 'react-router-dom'
 import type { Sale, CreateSaleRequest, SaleChannel, PaymentMethod } from '@/types/sales'
 import { FiTrash2 } from 'react-icons/fi'
 
@@ -28,14 +29,26 @@ export function SalesPage() {
   const queryClient = useQueryClient()
   const { addToast } = useToast()
   const { user } = useAuthContext()
-  const canCreateSale = user?.role === 'cashier'
-  const isOwner = user?.role === 'owner'
+  const [searchParams, setSearchParams] = useSearchParams()
+  const canCreateSale = user?.role === 'owner' || user?.role === 'super_admin'
+  const isOwner = user?.role === 'owner' || user?.role === 'super_admin'
   const [reportPeriod, setReportPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily')
   const [productFilter, setProductFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+
+  // Open new sale form when ?new=true is in URL
+  useEffect(() => {
+    if (searchParams.get('new') === 'true' && canCreateSale) {
+      setIsFormOpen(true)
+      // Clean up the URL
+      const params = new URLSearchParams(searchParams)
+      params.delete('new')
+      setSearchParams(params, { replace: true })
+    }
+  }, [searchParams, setSearchParams, canCreateSale])
 
   const [formData, setFormData] = useState({
     channel: 'IN_STORE' as SaleChannel,

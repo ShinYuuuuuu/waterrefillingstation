@@ -47,104 +47,14 @@ async function main() {
   })
   console.log('Created branch:', branch.name)
 
-  // Create Roles
+  // Create Roles - only owner role for single-user mode
   const roles = await prisma.$transaction([
     prisma.role.create({
       data: {
         tenant_id: tenant.id,
         code: 'owner',
         name: 'Owner / Business Admin',
-        description: 'Owns one or more station branches; full access to all branches, financials, settings.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'branch_manager',
-        name: 'Branch Manager',
-        description: 'Manages a single branch: staff, inventory, pricing (within limits), approvals.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'cashier',
-        name: 'Cashier / Counter Staff',
-        description: 'Operates POS, processes walk-in sales, handles cash drawer/shift.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'inventory_staff',
-        name: 'Inventory Staff',
-        description: 'Manages stock in/out, production logging, stock transfers, stock counts.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'rider',
-        name: 'Rider / Delivery Personnel',
-        description: 'Uses mobile app to view assigned deliveries, update status, collect payment.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'dispatcher',
-        name: 'Dispatcher',
-        description: 'Assigns orders to riders, manages routes and schedules.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'accountant',
-        name: 'Accountant / Bookkeeper',
-        description: 'Views financial reports, manages billing/collections, reconciles payments, generates tax reports.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'technician',
-        name: 'Technician',
-        description: 'Logs equipment maintenance, filter changes, machine downtime.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'customer',
-        name: 'Customer',
-        description: 'Places orders, views order history, account/loyalty balance.',
-        is_system: true,
-        is_active: true,
-      },
-    }),
-    prisma.role.create({
-      data: {
-        tenant_id: tenant.id,
-        code: 'reseller',
-        name: 'Reseller / Dealer',
-        description: 'Places bulk orders, views own account balance and order history.',
+        description: 'Owns the station branch; full access to all features.',
         is_system: true,
         is_active: true,
       },
@@ -155,7 +65,7 @@ async function main() {
   // Get role codes for assignment
   const roleMap = new Map(roles.map((r) => [r.code, r.id]))
 
-  // Create Permissions
+  // Create Permissions - only core permissions for owner
   const permissions = await prisma.permission.createMany({
     data: [
       { tenant_id: tenant.id, module: 'customer', action: 'read', code: 'customers.read', description: 'View customer list and details' },
@@ -175,17 +85,9 @@ async function main() {
       { tenant_id: tenant.id, module: 'inventory', action: 'production_create', code: 'inventory.production.create', description: 'Create production batches' },
       { tenant_id: tenant.id, module: 'inventory', action: 'production_read', code: 'inventory.production.read', description: 'View production batches' },
       { tenant_id: tenant.id, module: 'inventory', action: 'production_update', code: 'inventory.production.update', description: 'Update production batches' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'transfer_create', code: 'inventory.transfer.create', description: 'Create stock transfers' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'transfer_approve', code: 'inventory.transfer.approve', description: 'Approve stock transfers' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'transfer_receive', code: 'inventory.transfer.receive', description: 'Receive stock transfers' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'stock_count_start', code: 'inventory.stock_count.start', description: 'Start stock counts' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'stock_count_approve', code: 'inventory.stock_count.approve', description: 'Approve stock counts' },
       { tenant_id: tenant.id, module: 'inventory', action: 'adjust', code: 'inventory.adjust', description: 'Adjust inventory' },
       { tenant_id: tenant.id, module: 'inventory', action: 'ledger_read', code: 'inventory.ledger.read', description: 'View inventory ledger' },
       { tenant_id: tenant.id, module: 'inventory', action: 'alerts_read', code: 'inventory.alerts.read', description: 'View inventory alerts' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'update_request_create', code: 'inventory.update_request.create', description: 'Submit inventory count and low-stock requests' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'update_request_read', code: 'inventory.update_request.read', description: 'View inventory update requests' },
-      { tenant_id: tenant.id, module: 'inventory', action: 'update_request_approve', code: 'inventory.update_request.approve', description: 'Approve or reject inventory update requests' },
       { tenant_id: tenant.id, module: 'sales', action: 'read', code: 'sales.read', description: 'View sales transactions' },
       { tenant_id: tenant.id, module: 'sales', action: 'create', code: 'sales.create', description: 'Create sales transactions' },
       { tenant_id: tenant.id, module: 'sales', action: 'update', code: 'sales.update', description: 'Update sales transactions' },
@@ -200,7 +102,6 @@ async function main() {
       { tenant_id: tenant.id, module: 'delivery', action: 'create', code: 'delivery.create', description: 'Create delivery orders' },
       { tenant_id: tenant.id, module: 'delivery', action: 'update', code: 'delivery.update', description: 'Update delivery orders' },
       { tenant_id: tenant.id, module: 'delivery', action: 'delete', code: 'delivery.delete', description: 'Delete delivery orders' },
-      { tenant_id: tenant.id, module: 'delivery', action: 'assign', code: 'delivery.assign', description: 'Assign riders to delivery orders' },
       { tenant_id: tenant.id, module: 'delivery', action: 'status', code: 'delivery.status', description: 'Update delivery order status' },
     ],
     skipDuplicates: true,
@@ -225,57 +126,6 @@ async function main() {
 
   // Owner gets all permissions
   await assignPermissions('owner', Array.from(permissionMap.keys()))
-
-  // Cashier permissions
-  await assignPermissions('cashier', [
-    'customers.read', 'customers.create', 'customers.update', 'customers.delete',
-    'products.read',
-    'inventory.read', 'inventory.create', 'inventory.update', 'inventory.alerts.read',
-    'inventory.update_request.create',
-    'sales.read', 'sales.create', 'sales.update', 'sales.payment',
-    'gallons.read',
-    'delivery.read', 'delivery.create', 'delivery.update', 'delivery.assign',
-  ])
-
-  // Rider permissions
-  await assignPermissions('rider', [
-    'sales.read', 'sales.create', 'sales.update', 'sales.payment',
-    'gallons.read',
-    'delivery.read', 'delivery.status',
-  ])
-
-  // Branch manager permissions
-  await assignPermissions('branch_manager', [
-    'customers.read', 'customers.create', 'customers.update', 'customers.delete',
-    'inventory.read', 'inventory.create', 'inventory.update',
-    'sales.read', 'sales.create', 'sales.update',
-    'gallons.read', 'gallons.create', 'gallons.update', 'gallons.delete',
-  ])
-
-  // Dispatcher permissions
-  await assignPermissions('dispatcher', [
-    'sales.read', 'sales.create', 'sales.update', 'sales.payment',
-  ])
-
-  // Accountant permissions
-  await assignPermissions('accountant', [
-    'sales.read', 'sales.payment',
-  ])
-
-  // Inventory staff permissions
-  await assignPermissions('inventory_staff', [
-    'inventory.read', 'inventory.create', 'inventory.update',
-    'inventory.production.create', 'inventory.production.read', 'inventory.production.update',
-    'inventory.transfer.create', 'inventory.transfer.receive',
-    'inventory.stock_count.start', 'inventory.adjust',
-    'inventory.ledger.read', 'inventory.alerts.read',
-    'inventory.update_request.create', 'inventory.update_request.read',
-  ])
-
-  // Technician permissions
-  await assignPermissions('technician', [
-    'gallons.read', 'gallons.update',
-  ])
 
   // Create Admin User (Owner)
   const adminUser = await prisma.user.create({
@@ -302,58 +152,6 @@ async function main() {
       branch_id: branch.id,
       is_active: true,
       assigned_by: 'system',
-    },
-  })
-
-  // Create sample Cashier
-  const cashier = await prisma.user.create({
-    data: {
-      tenant_id: tenant.id,
-      branch_id: branch.id,
-      full_name: 'Maria Santos',
-      email: 'cashier@aquapure.com',
-      phone: '+639189876543',
-      password_hash: await bcrypt.hash('cashier123', 10),
-      status: 'active',
-      created_by: adminUser.id,
-    },
-  })
-  console.log('Created cashier:', cashier.email)
-
-  await prisma.userRoleAssignment.create({
-    data: {
-      tenant_id: tenant.id,
-      user_id: cashier.id,
-      role_id: roleMap.get('cashier')!,
-      branch_id: branch.id,
-      is_active: true,
-      assigned_by: adminUser.id,
-    },
-  })
-
-  // Create sample Rider
-  const rider = await prisma.user.create({
-    data: {
-      tenant_id: tenant.id,
-      branch_id: branch.id,
-      full_name: 'Pedro Reyes',
-      email: 'rider@aquapure.com',
-      phone: '+639165432198',
-      password_hash: await bcrypt.hash('rider123', 10),
-      status: 'active',
-      created_by: adminUser.id,
-    },
-  })
-  console.log('Created rider:', rider.email)
-
-  await prisma.userRoleAssignment.create({
-    data: {
-      tenant_id: tenant.id,
-      user_id: rider.id,
-      role_id: roleMap.get('rider')!,
-      branch_id: branch.id,
-      is_active: true,
-      assigned_by: adminUser.id,
     },
   })
 
@@ -780,99 +578,6 @@ async function main() {
       status: 'active',
       approved_at: new Date(),
       approved_by: adminUser.id,
-    },
-  })
-
-  // Create Sample Shift
-  const shift = await prisma.shift.create({
-    data: {
-      tenant_id: tenant.id,
-      branch_id: branch.id,
-      cashier_id: cashier.id,
-      opening_cash: 5000,
-      status: 'CLOSED',
-      opened_at: new Date('2024-06-15T06:00:00Z'),
-      closed_at: new Date('2024-06-15T21:00:00Z'),
-      closing_cash_expected: 7500,
-      closing_cash_actual: 7500,
-      cash_variance: 0,
-    },
-  })
-  console.log('Created sample shift')
-
-  // Create Sample Sales Transaction
-  const salesTransaction = await prisma.salesTransaction.create({
-    data: {
-      tenant_id: tenant.id,
-      branch_id: branch.id,
-      shift_id: shift.id,
-      customer_id: customer.id,
-      invoice_number: '001-0001',
-      invoice_type: 'OFFICIAL_RECEIPT',
-      channel: 'pos',
-      subtotal: 100,
-      discount_total: 0,
-      tax_total: 0,
-      grand_total: 100,
-      status: 'COMPLETED',
-      created_by: cashier.id,
-    },
-  })
-  console.log('Created sample sales transaction:', salesTransaction.invoice_number)
-
-  // Create Sales Transaction Items
-  await prisma.salesTransactionItem.create({
-    data: {
-      sales_transaction_id: salesTransaction.id,
-      product_id: water5gRefill.id,
-      quantity: 2,
-      unit_price: 50,
-      line_total: 100,
-    },
-  })
-
-  // Create Sample Payment
-  await prisma.payment.create({
-    data: {
-      tenant_id: tenant.id,
-      sales_transaction_id: salesTransaction.id,
-      customer_id: customer.id,
-      payment_method: 'CASH',
-      amount: 100,
-      status: 'CONFIRMED',
-      collected_by: cashier.id,
-      paid_at: new Date('2024-06-15T10:30:00Z'),
-      confirmed_at: new Date('2024-06-15T10:30:00Z'),
-    },
-  })
-
-  // Create Sample Delivery Order
-  const deliveryOrder = await prisma.deliveryOrder.create({
-    data: {
-      tenant_id: tenant.id,
-      branch_id: branch.id,
-      customer_id: customer.id,
-      address_id: (await prisma.customerAddress.findFirst({
-        where: { customer_id: customer.id },
-      }))!.id,
-      order_type: 'ONE_TIME',
-      requested_date: new Date('2024-06-16'),
-      requested_time_slot: '09:00-12:00',
-      status: 'PENDING',
-      payment_method: 'CASH',
-      payment_status: 'PENDING',
-      special_instructions: 'Leave at gate if nobody is home',
-    },
-  })
-  console.log('Created sample delivery order')
-
-  // Create Delivery Order Items
-  await prisma.deliveryOrderItem.create({
-    data: {
-      delivery_order_id: deliveryOrder.id,
-      product_id: water5gRefill.id,
-      quantity: 3,
-      unit_price: 50,
     },
   })
 

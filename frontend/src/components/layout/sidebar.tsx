@@ -31,31 +31,31 @@ const menuItems: MenuItem[] = [
     href: '/dashboard',
     label: 'Dashboard',
     icon: FiLayout,
-    roles: ['owner', 'cashier', 'super_admin'],
+    roles: ['owner', 'super_admin'],
   },
   {
     href: '/customers',
     label: 'Customers',
     icon: FiUsers,
-    roles: ['owner', 'cashier', 'super_admin'],
+    roles: ['owner', 'super_admin'],
   },
   {
     href: '/products',
     label: 'Products',
     icon: FiPackage,
-    roles: ['owner', 'cashier', 'super_admin'],
+    roles: ['owner', 'super_admin'],
   },
   {
     href: '/inventory',
     label: 'Inventory',
     icon: FiPackage,
-    roles: ['owner', 'cashier', 'super_admin'],
+    roles: ['owner', 'super_admin'],
   },
   {
     href: '/sales',
     label: 'Sales',
     icon: FiShoppingCart,
-    roles: ['owner', 'cashier', 'super_admin'],
+    roles: ['owner', 'super_admin'],
   },
   {
     href: '/maintenance',
@@ -90,12 +90,6 @@ export function Sidebar() {
     enabled: user?.role === 'owner',
     refetchInterval: 30000,
   })
-  const pendingInventory = useQuery({
-    queryKey: ['sidebar', 'pending-inventory'],
-    queryFn: () => inventoryService.listInventoryUpdateRequests({ status: 'PENDING', page: 1, limit: 1 }),
-    enabled: user?.role === 'owner',
-    refetchInterval: 30000,
-  })
   const maintenance = useQuery({
     queryKey: ['sidebar', 'maintenance'],
     queryFn: maintenanceService.list,
@@ -105,7 +99,7 @@ export function Sidebar() {
 
   const latestSaleAt = latestSale.data?.data[0]?.createdAt
   const hasUnseenSale = Boolean(latestSaleAt && new Date(latestSaleAt) > new Date(seenAt.sales ?? 0))
-  const hasInventoryAttention = Boolean((lowStock.data?.length ?? 0) > 0 || (pendingInventory.data?.meta.total ?? 0) > 0)
+  const hasInventoryAttention = Boolean((lowStock.data?.length ?? 0) > 0)
   const hasMaintenanceAttention = Boolean(maintenance.data?.schedules.some((item) => {
     if (item.due) return true
     if (item.triggerType !== 'DAYS' || !item.nextDueAt) return false

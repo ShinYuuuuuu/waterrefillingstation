@@ -1,4 +1,4 @@
-export type UserRole = 'owner' | 'cashier' | 'rider' | 'super_admin'
+export type UserRole = 'owner' | 'super_admin'
 
 export interface User {
   id: string

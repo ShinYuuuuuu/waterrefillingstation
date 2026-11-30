@@ -12,16 +12,13 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { useAuthContext } from '@/contexts/auth-context'
-import { apiClient } from '@/api/client'
 import { inventoryService } from '@/services/inventory.service'
 import { productService } from '@/services/product.service'
 import type {
   InventoryItem,
   LedgerEntry,
-  StockCountSession,
-  InventoryUpdateRequest,
 } from '@/types/inventory'
-import { FiFileText, FiCheckCircle, FiAlertTriangle, FiTrash2 } from 'react-icons/fi'
+import { FiFileText, FiAlertTriangle, FiTrash2 } from 'react-icons/fi'
 
 export function InventoryPage() {
   const queryClient = useQueryClient()
@@ -37,16 +34,10 @@ export function InventoryPage() {
   const [isAdjustOpen, setIsAdjustOpen] = useState(false)
   const [isDeleteInventoryOpen, setIsDeleteInventoryOpen] = useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
-  const [isStockCountOpen, setIsStockCountOpen] = useState(false)
   const [isNotifyOpen, setIsNotifyOpen] = useState(false)
-  const [isUpdateCountOpen, setIsUpdateCountOpen] = useState(false)
-  const [isStillLowOpen, setIsStillLowOpen] = useState(false)
-  const [isPendingApprovalsOpen, setIsPendingApprovalsOpen] = useState(false)
 
   const [editInventoryForm, setEditInventoryForm] = useState({ itemName: '', sku: '', quantityOnHand: '', reorderLevel: '' })
   const [adjustError, setAdjustError] = useState('')
-  const [updateCountForm, setUpdateCountForm] = useState({ quantity: '', notes: '' })
-  const [updateCountError, setUpdateCountError] = useState('')
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['inventory', 'branch', searchQuery, page, lowStockOnly],
@@ -69,21 +60,6 @@ export function InventoryPage() {
     queryKey: ['inventory', 'ledger', selectedItem?.productId],
     queryFn: () => inventoryService.listLedgerEntries({ page: 1, limit: 20, productId: selectedItem?.productId }),
     enabled: isHistoryOpen && !!selectedItem?.productId,
-  })
-
-  const { data: stockCountSessions, refetch: refetchStockCounts } = useQuery({
-    queryKey: ['inventory', 'stock-counts', 'pending'],
-    queryFn: async () => {
-      const response = await apiClient.get<{ success: boolean; data: any[] }>('/inventory/stock-counts')
-      return (response.data.data ?? []).filter((s: any) => s.status === 'SUBMITTED')
-    },
-    enabled: isStockCountOpen && isOwner,
-  })
-
-  const { data: pendingRequests, refetch: refetchPendingRequests } = useQuery({
-    queryKey: ['inventory', 'update-requests', 'pending'],
-    queryFn: () => inventoryService.listInventoryUpdateRequests({ status: 'PENDING', page: 1, limit: 50 }),
-    enabled: isOwner,
   })
 
   const editInventoryMutation = useMutation({
@@ -138,72 +114,6 @@ export function InventoryPage() {
     },
   })
 
-  const updateCountMutation = useMutation({
-    mutationFn: ({ inventoryId, quantity }: { inventoryId: string; quantity: number }) =>
-      inventoryService.updateBranchInventory(inventoryId, {
-        quantityOnHand: quantity,
-        reservedQuantity: 0,
-        lastCountedAt: new Date().toISOString(),
-      }),
-    onSuccess: (updatedItem) => {
-      queryClient.invalidateQueries({ queryKey: ['inventory'] })
-      const isLow = updatedItem.quantityOnHand <= updatedItem.reorderLevel
-      addToast({
-        type: isLow ? 'warning' : 'success',
-        title: isLow
-          ? 'Count updated; the owner has been notified of low stock'
-          : 'Inventory count updated successfully',
-      })
-      setIsUpdateCountOpen(false)
-      setSelectedItem(null)
-      setUpdateCountForm({ quantity: '', notes: '' })
-      setUpdateCountError('')
-    },
-    onError: (err: any) => {
-      addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to submit update request' })
-    },
-  })
-
-  const stillLowMutation = useMutation({
-    mutationFn: (payload: { productId: string; requestedQuantity: number; notes?: string | null }) =>
-      inventoryService.createInventoryUpdateRequest(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory'] })
-      addToast({ type: 'success', title: 'Low-stock report submitted' })
-      setIsStillLowOpen(false)
-      setSelectedItem(null)
-    },
-    onError: (err: any) => {
-      addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to submit low-stock report' })
-    },
-  })
-
-  const approveMutation = useMutation({
-    mutationFn: ({ requestId, approvedQuantity, notes }: { requestId: string; approvedQuantity: number; notes?: string | null }) =>
-      inventoryService.approveInventoryUpdateRequest(requestId, approvedQuantity, notes),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory'] })
-      refetchPendingRequests()
-      addToast({ type: 'success', title: 'Update request approved' })
-    },
-    onError: (err: any) => {
-      addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to approve request' })
-    },
-  })
-
-  const rejectMutation = useMutation({
-    mutationFn: ({ requestId, notes }: { requestId: string; notes?: string | null }) =>
-      inventoryService.rejectInventoryUpdateRequest(requestId, notes),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory'] })
-      refetchPendingRequests()
-      addToast({ type: 'success', title: 'Update request rejected' })
-    },
-    onError: (err: any) => {
-      addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to reject request' })
-    },
-  })
-
   const handleEditInventory = () => {
     if (!selectedItem) return
     const quantity = Number(editInventoryForm.quantityOnHand)
@@ -229,29 +139,6 @@ export function InventoryPage() {
     notifyMutation.mutate()
   }
 
-  const handleUpdateCount = () => {
-    if (!selectedItem) return
-    const qty = Number(updateCountForm.quantity)
-    if (isNaN(qty) || qty < 0) {
-      setUpdateCountError('Please enter a valid quantity')
-      return
-    }
-    setUpdateCountError('')
-    updateCountMutation.mutate({
-      inventoryId: selectedItem.id,
-      quantity: qty,
-    })
-  }
-
-  const handleStillLow = () => {
-    if (!selectedItem) return
-    stillLowMutation.mutate({
-      productId: selectedItem.productId,
-      requestedQuantity: selectedItem.quantityOnHand,
-      notes: 'Still low - needs replenishment',
-    })
-  }
-
   const openInventoryItem = (item: InventoryItem) => {
     setSelectedItem(item)
     if (isOwner) {
@@ -265,18 +152,6 @@ export function InventoryPage() {
       setIsAdjustOpen(true)
       return
     }
-    setUpdateCountForm({ quantity: String(item.quantityOnHand), notes: '' })
-    setUpdateCountError('')
-    setIsUpdateCountOpen(true)
-  }
-
-  const handleApprove = (request: InventoryUpdateRequest) => {
-    const approvedQuantity = request.approvedQuantity ?? request.requestedQuantity
-    approveMutation.mutate({ requestId: request.id, approvedQuantity, notes: request.notes })
-  }
-
-  const handleReject = (request: InventoryUpdateRequest) => {
-    rejectMutation.mutate({ requestId: request.id, notes: request.notes })
   }
 
   const getStatusBadge = (item: InventoryItem) => {
@@ -284,16 +159,6 @@ export function InventoryPage() {
     if (available <= 0) return <Badge variant="danger">Out of Stock</Badge>
     if (available <= item.reorderLevel) return <Badge variant="warning">Low Stock</Badge>
     return <Badge variant="success">In Stock</Badge>
-  }
-
-  const getRequestStatusBadge = (status: string) => {
-    switch (status) {
-      case 'PENDING': return <Badge variant="warning">Pending</Badge>
-      case 'APPROVED': return <Badge variant="success">Approved</Badge>
-      case 'REJECTED': return <Badge variant="danger">Rejected</Badge>
-      case 'RESOLVED': return <Badge variant="default">Resolved</Badge>
-      default: return <Badge>{status}</Badge>
-    }
   }
 
   const columns = useMemo(() => [
@@ -393,17 +258,6 @@ export function InventoryPage() {
             onChange={(e) => { setLowStockOnly(e.target.value === 'low'); setPage(1); }}
             className="w-40"
           />
-          {isOwner && (
-            <Button onClick={() => setIsStockCountOpen(true)}>
-              <FiCheckCircle className="w-4 h-4 mr-2" />
-              Approve Counts
-            </Button>
-          )}
-          {isOwner && (
-            <Button variant="secondary" onClick={() => setIsPendingApprovalsOpen(true)}>
-              Pending Approvals
-            </Button>
-          )}
         </div>
       </div>
 
@@ -584,164 +438,6 @@ export function InventoryPage() {
             )}
           </div>
         )}
-      </Modal>
-
-      {/* Stock Count Approval Modal */}
-      <Modal open={isStockCountOpen} onClose={() => { setIsStockCountOpen(false); }} title="Pending Stock Counts" size="lg">
-        <div className="space-y-4">
-          {!stockCountSessions || stockCountSessions.length === 0 ? (
-            <p className="text-gray-500 dark:text-gray-400 text-center py-8">No pending stock count sessions</p>
-          ) : (
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {stockCountSessions.map((session: StockCountSession) => (
-                <div key={session.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <p className="font-medium text-gray-900 dark:text-white">Session {session.id.slice(0, 8)}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{new Date(session.createdAt).toLocaleString()}</p>
-                    </div>
-                    <Badge variant="warning">{session.status}</Badge>
-                  </div>
-                  <div className="space-y-1 mb-3">
-                    {session.items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600 dark:text-gray-300">Product {item.productId.slice(0, 8)}</span>
-                        <span className={`font-medium ${item.variance > 0 ? 'text-green-600' : item.variance < 0 ? 'text-red-600' : 'text-gray-500'}`}>
-                          Variance: {item.variance > 0 ? '+' : ''}{item.variance}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      try {
-                        await inventoryService.approveStockCount(session.id)
-                        queryClient.invalidateQueries({ queryKey: ['inventory'] })
-                        refetchStockCounts()
-                        addToast({ type: 'success', title: 'Stock count approved' })
-                      } catch (err: any) {
-                        addToast({ type: 'error', title: err?.response?.data?.error?.message || 'Failed to approve' })
-                      }
-                    }}
-                  >
-                    Approve
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Modal>
-
-      {/* Update Count Modal */}
-      <Modal open={isUpdateCountOpen} onClose={() => { setIsUpdateCountOpen(false); setSelectedItem(null); }} title="Update Count" size="md">
-        {selectedItem && (
-          <div className="space-y-4">
-            <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
-              <p className="font-medium text-gray-900 dark:text-white">{selectedItem.productName}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Current on hand: {selectedItem.quantityOnHand}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Enter the physical count currently at the shop.</p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Counted Quantity</label>
-              <Input
-                type="number"
-                value={updateCountForm.quantity}
-                onChange={(e) => setUpdateCountForm({ ...updateCountForm, quantity: e.target.value })}
-                placeholder="Enter counted quantity"
-                error={updateCountError}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes</label>
-              <Input
-                value={updateCountForm.notes}
-                onChange={(e) => setUpdateCountForm({ ...updateCountForm, notes: e.target.value })}
-                placeholder="Optional notes"
-              />
-            </div>
-            <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button variant="secondary" onClick={() => { setIsUpdateCountOpen(false); setIsHistoryOpen(true); refetchHistory(); }}>
-                  <FiFileText className="w-4 h-4 mr-2" /> View History
-                </Button>
-                {selectedItem.availableQuantity <= selectedItem.reorderLevel && (
-                  <Button variant="secondary" onClick={() => { setIsUpdateCountOpen(false); setIsStillLowOpen(true) }}>
-                    <FiAlertTriangle className="w-4 h-4 mr-2 text-yellow-600" /> Report Low Stock
-                  </Button>
-                )}
-              </div>
-              <div className="flex flex-col-reverse gap-3 sm:flex-row">
-              <Button variant="secondary" onClick={() => { setIsUpdateCountOpen(false); setSelectedItem(null); }} disabled={updateCountMutation.isPending}>
-                Cancel
-              </Button>
-              <Button onClick={handleUpdateCount} loading={updateCountMutation.isPending}>
-                Save Count
-              </Button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Still Low Modal */}
-      <ConfirmDialog
-        open={isStillLowOpen}
-        onClose={() => { setIsStillLowOpen(false); setSelectedItem(null); }}
-        onConfirm={handleStillLow}
-        title="Report Still Low Stock"
-        description={
-          selectedItem
-            ? `Confirm that "${selectedItem.productName}" is at or below its order reminder (current: ${selectedItem.availableQuantity}, reminder: ${selectedItem.reorderLevel})?`
-            : ''
-        }
-        confirmText="Report Still Low"
-        loading={stillLowMutation.isPending}
-      />
-
-      {/* Pending Approvals Modal */}
-      <Modal open={isPendingApprovalsOpen} onClose={() => { setIsPendingApprovalsOpen(false); }} title="Pending Inventory Updates" size="lg">
-        <div className="space-y-4">
-          {!pendingRequests || pendingRequests.data.length === 0 ? (
-            <p className="text-gray-500 dark:text-gray-400 text-center py-8">No pending inventory update requests</p>
-          ) : (
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {pendingRequests?.data?.map((request: InventoryUpdateRequest) => (
-                <div key={request.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <p className="font-medium text-gray-900 dark:text-white">{request.productName}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Current: {request.previousQuantity} → Counted: {request.requestedQuantity}
-                        {request.approvedQuantity != null && ` → Approved: ${request.approvedQuantity}`}
-                      </p>
-                      {request.notes && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Note: {request.notes}</p>}
-                    </div>
-                    {getRequestStatusBadge(request.status)}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => handleApprove(request)}
-                      disabled={approveMutation.isPending || rejectMutation.isPending}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleReject(request)}
-                      disabled={approveMutation.isPending || rejectMutation.isPending}
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </Modal>
 
       {/* Notify Owner Modal */}

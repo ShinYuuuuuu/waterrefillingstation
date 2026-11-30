@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PageLayout } from '@/layouts/page-layout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatCard } from '@/components/ui/stat-card'
@@ -11,7 +11,7 @@ import { customerService } from '@/services/customer.service'
 import { salesService } from '@/services/sales.service'
 import { inventoryService } from '@/services/inventory.service'
 import { maintenanceService } from '@/services/maintenance.service'
-import { FiUsers, FiTool, FiShoppingCart, FiAlertTriangle } from 'react-icons/fi'
+import { FiUsers, FiTool, FiShoppingCart, FiAlertTriangle, FiPlus } from 'react-icons/fi'
 
 const currency = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
 const compactCurrency = new Intl.NumberFormat('en-PH', {
@@ -58,6 +58,7 @@ function IncomeChart({ title, subtitle, data }: { title: string; subtitle: strin
 
 export function DashboardPage() {
   const [salesPeriod, setSalesPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily')
+  const navigate = useNavigate()
   const today = new Date().toISOString().slice(0, 10)
   const customers = useQuery({ queryKey: ['dashboard', 'customers'], queryFn: () => customerService.list({ page: 1, limit: 1 }) })
   const maintenance = useQuery({ queryKey: ['dashboard', 'maintenance'], queryFn: maintenanceService.list })
@@ -93,6 +94,10 @@ export function DashboardPage() {
 
   if (isLoading) {
     return <PageLayout title="Dashboard" breadcrumbItems={[{ label: 'Dashboard' }]}><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">{Array.from({ length: 4 }).map((_, index) => <SkeletonCard key={index} />)}</div><div className="mt-6"><SkeletonTable rows={5} columns={4} /></div></PageLayout>
+  }
+
+  const handleNewSale = () => {
+    navigate('/sales?new=true')
   }
 
   return (
@@ -145,6 +150,15 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Mobile FAB - New Sale */}
+      <button
+        onClick={handleNewSale}
+        className="lg:hidden fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-primary-600 text-white shadow-lg flex items-center justify-center hover:bg-primary-700 active:scale-95 transition-all duration-200"
+        aria-label="New Sale"
+      >
+        <FiPlus className="w-7 h-7" />
+      </button>
     </PageLayout>
   )
 }
